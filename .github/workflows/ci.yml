@@ -8,6 +8,7 @@ on:
 
 jobs:
   build:
+    name: Build
     runs-on: ubuntu-latest
 
     steps:
@@ -24,10 +25,86 @@ jobs:
         run: npm ci
 
       - name: Build
-        run: npm run build
+        shell: bash  # pipefail, so a failed build still fails the job
+        run: npm run build 2>&1 | tee build-log.txt
 
       - name: Upload build output
         uses: actions/upload-artifact@v4
         with:
           name: dist
           path: dist
+
+      - name: Upload build log
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build-log.txt
+
+  verify:
+    name: Verify build
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - name: Download build output
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Check required files exist
+        run: |
+          test -f dist/index.html || { echo "dist/index.html is missing"; exit 1; }
+          ls dist/assets/*.js  >/dev/null || { echo "No JS bundle found"; exit 1; }
+          ls dist/assets/*.css >/dev/null || { echo "No CSS bundle found"; exit 1; }
+          echo "Build output looks good."
+
+  report:
+    name: Bundle size report
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - name: Download build output
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Generate size report
+        run: |
+          {
+            echo "# Bundle size report"
+            echo
+            echo "| File | Size |"
+            echo "| --- | --- |"
+            find dist -type f | sort | while read -r f; do
+              echo "| ${f#dist/} | $(du -h "$f" | cut -f1) |"
+            done
+            echo
+            echo "**Total:** $(du -sh dist | cut -f1)"
+          } > size-report.md
+          cat size-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload size report
+        uses: actions/upload-artifact@v4
+        with:
+          name: size-report
+          path: size-report.md
+
+  source:
+    name: Package source
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Create source archive
+        run: git archive --format=zip -o source.zip HEAD
+
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-code
+          path: source.zip
