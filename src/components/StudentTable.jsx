@@ -52,7 +52,7 @@ export default function StudentTable({ students, sort, onSort, selectedId, onSel
   return (
     <Card className="gap-0 overflow-hidden py-0 shadow-none">
       <CardHeader className="border-b py-4">
-        <CardTitle className="text-base">Student records.</CardTitle>
+        <CardTitle className="text-base">Student recordsssss</CardTitle>
         <CardDescription>Sort by any column. Select a row to open the student's profile.</CardDescription>
       </CardHeader>
       <div className="max-h-[560px] overflow-auto">
